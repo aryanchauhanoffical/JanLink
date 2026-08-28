@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+/*
+  JanLink design tokens.
+  Trust-first public-service language: warm paper, ink text, ONE accent (civic navy).
+  Status hues are semantic only (they encode SLA state), never decorative.
+
+  Radius system (locked):
+    --r-sm  8px    inputs, chips
+    --r-md  12px   buttons, small cards
+    --r-lg  16px   cards, sheets
+    9999px         only avatars and status pills
+*/
+
+:root {
+  --paper: #faf8f5;
+  --surface: #ffffff;
+  --surface-sunk: #f2efea;
+  --line: #e2ddd5;
+  --line-strong: #c7c0b4;
+
+  --ink: #16191c;
+  --ink-soft: #4c5257;
+  --ink-faint: #71787e;
+
+  --accent: #0f3d5c;
+  --accent-hover: #0a2b41;
+  --accent-soft: #e6eef4;
+  --accent-line: #b9d2e3;
+  --accent-on: #ffffff;
+
+  --ok: #14653c;
+  --ok-soft: #e2f1e8;
+  --ok-line: #a8d5bd;
+
+  --warn: #92550a;
+  --warn-soft: #fbeedd;
+  --warn-line: #e8c795;
+
+  --bad: #a11d1d;
+  --bad-soft: #fbe7e7;
+  --bad-line: #eab5b5;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+}
+
+/*
+  Dark theme tokens.
+
+  Written twice on purpose. The first block is the OS preference, opted out of
+  by an explicit light choice. The second is an explicit dark choice, which has
+  to win even when the OS says light. CSS cannot share one declaration list
+  across a media query boundary, so THESE TWO LISTS MUST BE KEPT IN SYNC.
+*/
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #101315;
+    --surface: #181c1f;
+    --surface-sunk: #1e2326;
+    --line: #2c3237;
+    --line-strong: #3f464c;
+    --ink: #eef1f2;
+    --ink-soft: #b2bac0;
+    --ink-faint: #858e95;
+    --accent: #85b9dd;
+    --accent-hover: #a8cfea;
+    --accent-soft: #16303f;
+    --accent-line: #2b5570;
+    --accent-on: #0b1316;
+    --ok: #6fd39d;
+    --ok-soft: #122d1f;
+    --ok-line: #2c5f42;
+    --warn: #e5a951;
+    --warn-soft: #2e2213;
+    --warn-line: #5f4a23;
+    --bad: #ef8b8b;
+    --bad-soft: #301818;
+    --bad-line: #63302f;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+    --paper: #101315;
+    --surface: #181c1f;
+    --surface-sunk: #1e2326;
+    --line: #2c3237;
+    --line-strong: #3f464c;
+    --ink: #eef1f2;
+    --ink-soft: #b2bac0;
+    --ink-faint: #858e95;
+    --accent: #85b9dd;
+    --accent-hover: #a8cfea;
+    --accent-soft: #16303f;
+    --accent-line: #2b5570;
+    --accent-on: #0b1316;
+    --ok: #6fd39d;
+    --ok-soft: #122d1f;
+    --ok-line: #2c5f42;
+    --warn: #e5a951;
+    --warn-soft: #2e2213;
+    --warn-line: #5f4a23;
+    --bad: #ef8b8b;
+    --bad-soft: #301818;
+    --bad-line: #63302f;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunk: var(--surface-sunk);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-accent-on: var(--accent-on);
+
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-line: var(--ok-line);
+
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-line: var(--bad-line);
+
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+
+  --font-sans: var(--font-geist), var(--font-deva), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+* {
+  min-width: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist), var(--font-deva), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Visible, high-contrast focus. Non-negotiable for the audience this serves. */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Devanagari sits slightly small next to Geist at the same px size. */
+:lang(hi) {
+  --deva-bump: 1;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Thin, unobtrusive scrollbars for the horizontal scroll-snap rows. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
