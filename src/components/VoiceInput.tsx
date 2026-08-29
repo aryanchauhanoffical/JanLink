@@ -60,6 +60,62 @@ function canRecord(): boolean {
   );
 }
 
+/**
+ * Container handling, which is where this quietly broke once.
+ *
+ * Every browser records into a different container. Chrome gives WebM, Firefox
+ * gives Ogg, Safari gives MP4. The transcription API works out the format from
+ * the FILENAME, not from the MIME type on the upload, so an Ogg recording sent
+ * as `complaint.webm` comes back as "Audio file might be corrupted or
+ * unsupported" and the microphone looks broken on Firefox while working
+ * perfectly on Chrome.
+ *
+ * So: ask for a format we know is accepted, then name the file after whatever
+ * the browser actually produced.
+ */
+
+/** Formats the transcription API accepts, best first. */
+const PREFERRED_TYPES = [
+  "audio/webm;codecs=opus",
+  "audio/webm",
+  "audio/ogg;codecs=opus",
+  "audio/ogg",
+  "audio/mp4",
+];
+
+function pickRecordingType(): MediaRecorderOptions | undefined {
+  if (typeof MediaRecorder.isTypeSupported !== "function") return undefined;
+  for (const mimeType of PREFERRED_TYPES) {
+    if (MediaRecorder.isTypeSupported(mimeType)) return { mimeType };
+  }
+  // Let the browser choose. extensionFor still names the file correctly.
+  return undefined;
+}
+
+/**
+ * Container to file extension.
+ *
+ * The CONTAINER decides the extension, never the codec, and the two get
+ * confused easily: Chrome reports `audio/webm;codecs=opus`, which is a WebM
+ * file containing Opus audio, not an Ogg file. Matching "opus" before "webm"
+ * names it .ogg and the upload is rejected as corrupt. So the container is
+ * tested first, and the codec is only a last resort.
+ */
+function extensionFor(mimeType: string): string {
+  const container = (mimeType || "").toLowerCase().split(";")[0].trim();
+  if (container.includes("webm")) return "webm";
+  if (container.includes("ogg")) return "ogg";
+  if (container.includes("mp4") || container.includes("m4a") || container.includes("aac")) {
+    return "mp4";
+  }
+  if (container.includes("mpeg") || container.includes("mp3")) return "mp3";
+  if (container.includes("wav")) return "wav";
+  if (container.includes("flac")) return "flac";
+  // Bare `audio/opus` is rare but real, and Opus lives in an Ogg container.
+  if (container.includes("opus")) return "ogg";
+  return "webm";
+}
+
 /** Capability detection is a client-only fact that never changes after load. */
 const noopSubscribe = () => () => {};
 
@@ -164,7 +220,7 @@ export function VoiceInput({ onTranscript }: { onTranscript: (text: string) => v
     }
 
     chunks.current = [];
-    const rec = new MediaRecorder(stream);
+    const rec = new MediaRecorder(stream, pickRecordingType());
 
     rec.ondataavailable = (e) => {
       if (e.data.size > 0) chunks.current.push(e.data);
@@ -172,7 +228,8 @@ export function VoiceInput({ onTranscript }: { onTranscript: (text: string) => v
 
     rec.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
-      const blob = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" });
+      const type = rec.mimeType || "audio/webm";
+      const blob = new Blob(chunks.current, { type });
       chunks.current = [];
       if (blob.size === 0) {
         setPhase("idle");
@@ -182,9 +239,7 @@ export function VoiceInput({ onTranscript }: { onTranscript: (text: string) => v
       setPhase("transcribing");
       try {
         const form = new FormData();
-        // The extension has to match the container or the API rejects it.
-        const ext = (rec.mimeType || "audio/webm").includes("mp4") ? "mp4" : "webm";
-        form.append("audio", blob, `complaint.${ext}`);
+        form.append("audio", blob, `complaint.${extensionFor(type)}`);
         form.append("lang", lang);
 
         const res = await fetch("/api/transcribe", { method: "POST", body: form });

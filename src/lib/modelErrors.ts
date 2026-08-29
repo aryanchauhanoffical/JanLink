@@ -22,6 +22,7 @@ export type ModelFailure =
   | "rate-limited"
   | "bad-key"
   | "too-large"
+  | "bad-audio"
   | "unreachable";
 
 export interface ModelErrorInfo {
@@ -76,6 +77,20 @@ export function classifyModelError(error: unknown): ModelErrorInfo {
       kind: "too-large",
       retryable: false,
       message: "That was too large for the AI step to read. Try a smaller photo or a shorter recording.",
+    };
+  }
+
+  // "Audio file might be corrupted or unsupported": usually a container the
+  // filename did not match, occasionally a genuinely empty recording.
+  if (
+    text.includes("corrupted or unsupported") ||
+    text.includes("invalid file format") ||
+    text.includes("unsupported file")
+  ) {
+    return {
+      kind: "bad-audio",
+      retryable: true,
+      message: "That recording could not be read.",
     };
   }
 

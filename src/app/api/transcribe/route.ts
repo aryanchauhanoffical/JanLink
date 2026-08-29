@@ -37,6 +37,30 @@ const MODEL = process.env.OPENAI_TRANSCRIBE_MODEL ?? "gpt-4o-mini-transcribe";
 const MAX_BYTES = 4 * 1024 * 1024;
 
 /**
+ * Container to file extension.
+ *
+ * The CONTAINER decides the extension, never the codec, and the two get
+ * confused easily: Chrome reports `audio/webm;codecs=opus`, which is a WebM
+ * file containing Opus audio, not an Ogg file. Matching "opus" before "webm"
+ * names it .ogg and the upload is rejected as corrupt. So the container is
+ * tested first, and the codec is only a last resort.
+ */
+function extensionFor(mimeType: string): string {
+  const container = (mimeType || "").toLowerCase().split(";")[0].trim();
+  if (container.includes("webm")) return "webm";
+  if (container.includes("ogg")) return "ogg";
+  if (container.includes("mp4") || container.includes("m4a") || container.includes("aac")) {
+    return "mp4";
+  }
+  if (container.includes("mpeg") || container.includes("mp3")) return "mp3";
+  if (container.includes("wav")) return "wav";
+  if (container.includes("flac")) return "flac";
+  // Bare `audio/opus` is rare but real, and Opus lives in an Ogg container.
+  if (container.includes("opus")) return "ogg";
+  return "webm";
+}
+
+/**
  * Lets the client find out whether the recording fallback is worth offering,
  * so a browser without speech recognition either gets a working microphone or
  * no microphone at all, never one that fails when pressed.
@@ -104,8 +128,16 @@ export async function POST(request: Request) {
       ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
     });
 
+    // The API infers the format from the FILENAME, not the MIME type, so a
+    // browser that records Ogg but uploads "clip.webm" is rejected as corrupt.
+    // Rename from the type the browser reported rather than trusting its name:
+    // a bug in one client should not look like a broken microphone.
+    const named = new File([audio], `complaint.${extensionFor(audio.type)}`, {
+      type: audio.type || "application/octet-stream",
+    });
+
     const result = await client.audio.transcriptions.create({
-      file: audio,
+      file: named,
       model: MODEL,
       // A hint, not a restriction. Passing the UI language improves accuracy on
       // short clips without preventing someone speaking Hindi on the English UI
@@ -125,7 +157,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ text, source: "model", budget });
   } catch (error) {
-    console.error("[transcribe] failed:", error);
+    console.error(
+      "[transcribe] failed:",
+      { name: audio.name, type: audio.type, bytes: audio.size },
+      error,
+    );
     const info = classifyModelError(error);
     return NextResponse.json(
       { error: dictationNoteFor(info), failure: info.kind, retryable: info.retryable },
